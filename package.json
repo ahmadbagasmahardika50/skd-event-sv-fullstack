@@ -1,0 +1,11 @@
+{
+  "name": "sv-event-fullstack",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node dev.mjs",
+    "build": "npm --prefix frontend run build",
+    "test": "cd backend && php artisan test"
+  }
+}
