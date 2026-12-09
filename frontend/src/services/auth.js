@@ -51,6 +51,14 @@ export async function loginAccount({ email, password, remember = false }) {
     body: { email, password },
     skipAuthRedirect: true,
   })
+  if (res?.data?.requires_otp) {
+    return {
+      requiresOtp: true,
+      email: res.data.email || email,
+      expiresInSeconds: res.data.expires_in_seconds || 300,
+      message: res.data.message,
+    }
+  }
   const token = res?.data?.token
   const user = res?.data?.user
   saveAuth(token, user, remember)
@@ -58,6 +66,30 @@ export async function loginAccount({ email, password, remember = false }) {
   authState.initialized = true
   await fetchMe(true)
   return user
+}
+
+export async function verifyOtpAccount({ email, otp, remember = true }) {
+  const res = await apiRequest('/auth/verify-otp', {
+    method: 'POST',
+    body: { email, otp },
+    skipAuthRedirect: true,
+  })
+  const token = res?.data?.token
+  const user = res?.data?.user
+  saveAuth(token, user, remember)
+  authState.user = user
+  authState.initialized = true
+  await fetchMe(true)
+  return user
+}
+
+export async function resendOtpAccount({ email }) {
+  const res = await apiRequest('/auth/resend-otp', {
+    method: 'POST',
+    body: { email },
+    skipAuthRedirect: true,
+  })
+  return res?.data
 }
 
 export async function registerAccount({ name, email, phone, password, password_confirmation }) {

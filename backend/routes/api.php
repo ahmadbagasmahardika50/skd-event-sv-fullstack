@@ -28,6 +28,8 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('auth')->group(function () {
     Route::post('register', [AuthController::class, 'register'])->middleware('throttle:register');
     Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
+    Route::post('verify-otp', [AuthController::class, 'verifyOtp'])->middleware('throttle:5,1');
+    Route::post('resend-otp', [AuthController::class, 'resendOtp'])->middleware('throttle:3,1');
 
     Route::middleware(['auth:sanctum', 'token.device'])->group(function () {
         Route::get('me', [AuthController::class, 'me']);
