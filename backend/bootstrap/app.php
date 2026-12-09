@@ -20,19 +20,19 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
-    ->withMiddleware(function (Middleware $middleware) {
-        $middleware->trustProxies(at: '*');
+    ->withMiddleware(function (Middleware $middleware) {$middleware->trustProxies(at: '*');
 
         $middleware->append(\App\Http\Middleware\SecurityHeadersMiddleware::class);
 
         $middleware->alias([
             'role' => EnsureRole::class,
+            'token.device' => \App\Http\Middleware\EnsureTokenDeviceMatches::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->is('api/*') || $request->expectsJson());
+        $exceptions->shouldRenderJsonWhen(fn (Request$request) => $request->is('api/*') \vert{}\vert{}$request->expectsJson());
 
-        $exceptions->render(function (ValidationException $e, Request $request) {
+        $exceptions->render(function (ValidationException $e, Request$request) {
             if ($request->is('api/*')) {
                 return response()->json([
                     'success' => false,
@@ -45,7 +45,7 @@ return Application::configure(basePath: dirname(__DIR__))
             }
         });
 
-        $exceptions->render(function (AuthenticationException $e, Request $request) {
+        $exceptions->render(function (AuthenticationException $e, Request$request) {
             if ($request->is('api/*')) {
                 SecurityLog::record('unauthorized', 'Akses endpoint terproteksi tanpa token valid.', $request, null, null, 401);
 
@@ -57,7 +57,7 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         // AuthorizationException (Gate/Policy) diubah Laravel menjadi AccessDeniedHttpException
-        $exceptions->render(function (AccessDeniedHttpException $e, Request $request) {
+        $exceptions->render(function (AccessDeniedHttpException $e, Request$request) {
             if ($request->is('api/*')) {
                 SecurityLog::record('forbidden', 'Percobaan akses endpoint di luar wewenang peran.', $request, null, null, 403);
 
@@ -69,7 +69,7 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         // ModelNotFoundException juga diubah menjadi NotFoundHttpException
-        $exceptions->render(function (NotFoundHttpException $e, Request $request) {
+        $exceptions->render(function (NotFoundHttpException $e, Request$request) {
             if ($request->is('api/*')) {
                 return response()->json([
                     'success' => false,
@@ -78,7 +78,7 @@ return Application::configure(basePath: dirname(__DIR__))
             }
         });
 
-        $exceptions->render(function (ThrottleRequestsException $e, Request $request) {
+        $exceptions->render(function (ThrottleRequestsException $e, Request$request) {
             if ($request->is('api/*')) {
                 $retryAfter = (int) ($e->getHeaders()['Retry-After'] ?? 60);
                 SecurityLog::record('rate_limited', 'Batas frekuensi request terlampaui (Brute-force / Spam).', $request, null, null, 429);
@@ -88,20 +88,18 @@ return Application::configure(basePath: dirname(__DIR__))
                     'error' => [
                         'code' => 'TOO_MANY_REQUESTS',
                         'message' => "Terlalu banyak percobaan. Silakan tunggu {$retryAfter} detik sebelum mencoba lagi.",
-                        'retry_after' => $retryAfter,
-                    ],
-                ], 429, $e->getHeaders());
+                        'retry_after' => $retryAfter, ], ], 429,$e->getHeaders());
             }
         });
 
-        $exceptions->render(function (\Throwable $e, Request $request) {
+        $exceptions->render(function (\Throwable $e, Request$request) {
             if (
                 $request->is('api/*')
                 && ! ($e instanceof ValidationException)
                 && ! ($e instanceof NotFoundHttpException)
                 && ! ($e instanceof ApiException)
             ) {
-                SecurityLog::record('system_error', $e->getMessage(), $request, null, null, 500);
+                SecurityLog::record('system_error', $e->getMessage(),$request, null, null, 500);
             }
         });
     })->create();

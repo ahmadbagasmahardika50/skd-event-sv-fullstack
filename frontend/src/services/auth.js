@@ -45,7 +45,7 @@ export async function fetchMe(force = false) {
   return mePromise
 }
 
-export async function loginAccount({ email, password, remember = true }) {
+export async function loginAccount({ email, password, remember = false }) {
   const res = await apiRequest('/auth/login', {
     method: 'POST',
     body: { email, password },
