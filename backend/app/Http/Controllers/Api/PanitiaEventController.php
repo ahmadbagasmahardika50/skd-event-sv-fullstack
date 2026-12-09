@@ -8,6 +8,7 @@ use App\Http\Requests\EventRequest;
 use App\Http\Resources\EventResource;
 use App\Models\Event;
 use App\Models\Registration;
+use App\Services\SecureUploadService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -51,24 +52,22 @@ class PanitiaEventController extends Controller
     }
 
     /** "Publikasikan Event Sekarang": event langsung berstatus Dibuka. */
-    public function store(EventRequest $request): JsonResponse
+    public function store(EventRequest $request, SecureUploadService $uploadService): JsonResponse
     {
         $data = $request->validated();
 
-        $event = DB::transaction(function () use ($request, $data) {
-            $posterFields = [];
+        $event = DB::transaction(function () use ($request, $data, $uploadService) {
+            $fileFields = [];
             if ($request->hasFile('poster')) {
-                $file = $request->file('poster');
-                $posterFields = [
-                    'poster_path' => $file->store('posters', 'public'),
-                    'poster_mime' => $file->getMimeType() ?: 'image/jpeg',
-                    'poster_data' => base64_encode(file_get_contents($file->getRealPath())),
-                ];
+                $fileFields = array_merge($fileFields, $uploadService->storePoster($request->file('poster')));
+            }
+            if ($request->hasFile('document')) {
+                $fileFields = array_merge($fileFields, $uploadService->storePrivateDocument($request->file('document')));
             }
 
             $event = Event::create([
-                ...Arr::except($data, ['poster', 'sessions']),
-                ...$posterFields,
+                ...Arr::except($data, ['poster', 'document', 'sessions']),
+                ...$fileFields,
                 'status' => 'dibuka',
                 'created_by' => $request->user()->id,
             ]);
@@ -105,16 +104,20 @@ class PanitiaEventController extends Controller
         $data = $request->validated();
 
         DB::transaction(function () use ($request, $event, $data) {
-            $fields = Arr::except($data, ['poster', 'sessions']);
+            $fields = Arr::except($data, ['poster', 'document', 'sessions']);
 
             if ($request->hasFile('poster')) {
                 if ($event->poster_path) {
                     Storage::disk('public')->delete($event->poster_path);
                 }
-                $file = $request->file('poster');
-                $fields['poster_path'] = $file->store('posters', 'public');
-                $fields['poster_mime'] = $file->getMimeType() ?: 'image/jpeg';
-                $fields['poster_data'] = base64_encode(file_get_contents($file->getRealPath()));
+                $fields = array_merge($fields, $uploadService->storePoster($request->file('poster')));
+            }
+
+            if ($request->hasFile('document')) {
+                if ($event->document_path) {
+                    Storage::disk('local')->delete($event->document_path);
+                }
+                $fields = array_merge($fields, $uploadService->storePrivateDocument($request->file('document')));
             }
 
             $event->update($fields);
@@ -202,5 +205,27 @@ class PanitiaEventController extends Controller
         $event->delete();
 
         return $this->ok(null);
+    }
+
+    /** Unduh dokumen internal event dari direktori non-public (hanya pemilik event atau SuperAdmin). */
+    public function downloadDocument(Request $request, Event $event)
+    {
+        $user = $request->user();
+        if (! $user->isSuperAdmin() && $event->created_by !== $user->id) {
+            throw new ApiException('FORBIDDEN', 'Anda tidak berhak mengakses dokumen ini.', 403);
+        }
+
+        if (! $event->document_path || ! Storage::disk('local')->exists($event->document_path)) {
+            throw new ApiException('NOT_FOUND', 'Dokumen tidak ditemukan.', 404);
+        }
+
+        return Storage::disk('local')->response(
+            $event->document_path,
+            "dokumen-event-{$event->id}.pdf",
+            [
+                'Content-Type' => 'application/pdf',
+                'X-Content-Type-Options' => 'nosniff',
+            ]
+        );
     }
 }
