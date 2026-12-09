@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -75,6 +76,21 @@ return Application::configure(basePath: dirname(__DIR__))
                     'success' => false,
                     'error' => ['code' => 'NOT_FOUND', 'message' => 'Data tidak ditemukan.'],
                 ], 404);
+            }
+        });
+
+        $exceptions->render(function (ThrottleRequestsException $e, Request $request) {
+            if ($request->is('api/*')) {
+                $retryAfter = (int) ($e->getHeaders()['Retry-After'] ?? 60);
+
+                return response()->json([
+                    'success' => false,
+                    'error' => [
+                        'code' => 'TOO_MANY_REQUESTS',
+                        'message' => "Terlalu banyak percobaan. Silakan tunggu {$retryAfter} detik sebelum mencoba lagi.",
+                        'retry_after' => $retryAfter,
+                    ],
+                ], 429, $e->getHeaders());
             }
         });
     })->create();

@@ -112,7 +112,7 @@ export async function apiRequest(path, options = {}) {
   }
 
   if (!res.ok) {
-    const code = payload?.error?.code || (res.status === 401 ? 'UNAUTHORIZED' : res.status === 403 ? 'FORBIDDEN' : res.status === 404 ? 'NOT_FOUND' : 'HTTP_ERROR')
+    const code = payload?.error?.code || (res.status === 401 ? 'UNAUTHORIZED' : res.status === 403 ? 'FORBIDDEN' : res.status === 404 ? 'NOT_FOUND' : res.status === 429 ? 'TOO_MANY_REQUESTS' : 'HTTP_ERROR')
     const message = payload?.error?.message || payload?.message || `Permintaan gagal (${res.status}).`
     const details = payload?.error?.details || payload?.errors || null
 
