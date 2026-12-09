@@ -33,8 +33,11 @@ class AuthController extends Controller
             'is_active' => true,
         ]);
 
+        $uaAbility = 'ua:'.hash('sha256', (string) $request->userAgent());
+        $token = $user->createToken('web', ['*', $uaAbility])->plainTextToken;
+
         return $this->ok([
-            'token' => $user->createToken('web')->plainTextToken,
+            'token' => $token,
             'user' => new UserResource($user),
         ], 201);
     }
@@ -77,8 +80,11 @@ class AuthController extends Controller
             200
         );
 
+        $uaAbility = 'ua:'.hash('sha256', (string) $request->userAgent());
+        $token = $user->createToken('web', ['*', $uaAbility])->plainTextToken;
+
         return $this->ok([
-            'token' => $user->createToken('web')->plainTextToken,
+            'token' => $token,
             'user' => new UserResource($user),
         ]);
     }
@@ -120,5 +126,12 @@ class AuthController extends Controller
         }
 
         return $this->ok(null);
+    }
+
+    public function logoutAll(Request $request): JsonResponse
+    {
+        $request->user()->tokens()->delete();
+
+        return $this->ok(['message' => 'Seluruh sesi pada semua perangkat telah diakhiri.']);
     }
 }

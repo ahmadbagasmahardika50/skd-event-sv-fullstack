@@ -27,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'role' => EnsureRole::class,
+            'token.device' => \App\Http\Middleware\EnsureTokenDeviceMatches::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

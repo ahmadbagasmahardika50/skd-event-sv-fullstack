@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Navbar from './components/Navbar.vue'
 import Footer from './components/Footer.vue'
@@ -10,6 +10,19 @@ import { getToken } from './services/api.js'
 
 const route = useRoute()
 const router = useRouter()
+
+const IDLE_LIMIT_MS = 15 * 60 * 1000 // 15 menit
+let idleTimer = null
+
+function resetIdleTimer() {
+  if (idleTimer) clearTimeout(idleTimer)
+  if (!authState.user) return
+
+  idleTimer = setTimeout(async () => {
+    await logoutAccount()
+    router.push({ path: '/masuk', query: { reason: 'timeout' } })
+  }, IDLE_LIMIT_MS)
+}
 
 const isAdmin = computed(() => route.path.startsWith('/admin'))
 const isPanitia = computed(() => route.path.startsWith('/panitia'))
@@ -35,6 +48,18 @@ onMounted(() => {
   if (getToken() && !authState.initialized) {
     fetchMe()
   }
+
+  ;['mousemove', 'keydown', 'click', 'scroll'].forEach((evt) =>
+    window.addEventListener(evt, resetIdleTimer, { passive: true })
+  )
+  resetIdleTimer()
+})
+
+onUnmounted(() => {
+  if (idleTimer) clearTimeout(idleTimer)
+  ;['mousemove', 'keydown', 'click', 'scroll'].forEach((evt) =>
+    window.removeEventListener(evt, resetIdleTimer)
+  )
 })
 </script>
 
