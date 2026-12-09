@@ -17,6 +17,7 @@ import DashboardPanitia from '../components/DashboardPanitia.vue'
 import KelolaEvent from '../components/KelolaEvent.vue'
 import KelolaAkunPanitia from '../components/KelolaAkunPanitia.vue'
 import KelolaAkunUser from '../components/KelolaAkunUser.vue'
+import LogKeamanan from '../components/LogKeamanan.vue'
 import Forbidden403 from '../components/Forbidden403.vue'
 import NotFound404 from '../components/NotFound404.vue'
 
@@ -38,6 +39,7 @@ const router = createRouter({
     { path: '/admin', name: 'admin-event', component: KelolaEvent, meta: { tanpaNavbar: true, tanpaFooter: true, requiresAuth: true, roles: ['super_admin'] } },
     { path: '/admin/panitia', name: 'admin-panitia', component: KelolaAkunPanitia, meta: { tanpaNavbar: true, tanpaFooter: true, requiresAuth: true, roles: ['super_admin'] } },
     { path: '/admin/user', name: 'admin-user', component: KelolaAkunUser, meta: { tanpaNavbar: true, tanpaFooter: true, requiresAuth: true, roles: ['super_admin'] } },
+    { path: '/admin/logs', name: 'admin-logs', component: LogKeamanan, meta: { tanpaNavbar: true, tanpaFooter: true, requiresAuth: true, roles: ['super_admin'] } },
 
     // Rute Halaman Status / Error
     { path: '/403', name: 'forbidden', component: Forbidden403, meta: { tanpaNavbar: true, tanpaFooter: true } },
@@ -59,7 +61,7 @@ router.beforeEach(async (to) => {
   }
 
   if (to.meta.roles && user && !to.meta.roles.includes(user.role)) {
-    return { path: '/403' }
+    return { path: '/403', query: { from: to.fullPath } }
   }
 
   if (to.meta.guestOnly && user) {

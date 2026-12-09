@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\AdminEventController;
 use App\Http\Controllers\Api\AdminPanitiaController;
+use App\Http\Controllers\Api\AdminSecurityLogController;
 use App\Http\Controllers\Api\AdminUserController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DashboardController;
@@ -49,6 +50,9 @@ Route::middleware('auth:sanctum')->group(function () {
     // Akses Dokumen Event Non-Public
     Route::get('events/{event}/document', [PanitiaEventController::class, 'downloadDocument']);
 
+    // Pencatatan akses rute frontend terlarang (/403)
+    Route::post('security-logs/forbidden-view', [AdminSecurityLogController::class, 'logClientForbidden']);
+
     // Peserta
     Route::middleware('role:peserta')->group(function () {
         Route::post('sessions/{session}/registrations', [RegistrationController::class, 'store']);
@@ -87,5 +91,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('users', [AdminUserController::class, 'index']);
         Route::get('users/{user}', [AdminUserController::class, 'show']);
         Route::delete('users/{user}', [AdminUserController::class, 'destroy']);
+
+        Route::get('security-logs', [AdminSecurityLogController::class, 'index']);
     });
 });

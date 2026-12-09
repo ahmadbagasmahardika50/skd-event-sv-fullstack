@@ -8,6 +8,7 @@ use App\Http\Requests\LoginRequest;
 use App\Http\Requests\RegisterRequest;
 use App\Http\Resources\UserResource;
 use App\Models\Registration;
+use App\Models\SecurityLog;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -44,12 +45,37 @@ class AuthController extends Controller
         $user = User::where('email', $request->input('email'))->first();
 
         if (! $user || ! Hash::check($request->input('password'), $user->password)) {
+            SecurityLog::record(
+                'login_failed',
+                'Percobaan login gagal: email atau kata sandi salah.',
+                $request,
+                $user?->id,
+                (string) $request->input('email'),
+                401
+            );
             throw new ApiException('INVALID_CREDENTIALS', 'Email atau kata sandi salah.', 401);
         }
 
         if (! $user->is_active) {
+            SecurityLog::record(
+                'forbidden',
+                'Percobaan login pada akun yang dinonaktifkan.',
+                $request,
+                $user->id,
+                $user->email,
+                403
+            );
             throw new ApiException('FORBIDDEN', 'Akun ini dinonaktifkan. Hubungi admin BEM SV.', 403);
         }
+
+        SecurityLog::record(
+            'login_success',
+            "Pengguna berhasil masuk ({$user->role}).",
+            $request,
+            $user->id,
+            $user->email,
+            200
+        );
 
         return $this->ok([
             'token' => $user->createToken('web')->plainTextToken,
@@ -84,7 +110,10 @@ class AuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
-        $token = $request->user()->currentAccessToken();
+        $user = $request->user();
+        SecurityLog::record('logout', 'Pengguna keluar dari sesi.', $request, $user?->id, $user?->email, 200);
+
+        $token = $user->currentAccessToken();
 
         if ($token instanceof PersonalAccessToken) {
             $token->delete();
