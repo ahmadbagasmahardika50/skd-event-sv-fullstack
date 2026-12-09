@@ -1,5 +1,20 @@
 <script setup>
+import { onMounted } from 'vue'
+import { useRoute } from 'vue-router'
+import { apiRequest, getToken } from '../services/api.js'
+
 const emit = defineEmits(['back-home'])
+const route = useRoute()
+
+onMounted(() => {
+  if (getToken()) {
+    apiRequest('/security-logs/forbidden-view', {
+      method: 'POST',
+      body: { attempted_path: route.query.from || '/403' },
+      skipAuthRedirect: true,
+    }).catch(() => {})
+  }
+})
 </script>
 
 <template>
