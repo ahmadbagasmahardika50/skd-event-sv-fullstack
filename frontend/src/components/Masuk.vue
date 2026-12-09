@@ -1,7 +1,7 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { loginAccount, homeRouteForRole } from '../services/auth.js'
+import { loginAccount, verifyOtpAccount, resendOtpAccount, homeRouteForRole } from '../services/auth.js'
 import { extractErrorMessage } from '../services/api.js'
 
 const router = useRouter()
@@ -15,18 +15,46 @@ const loginGagal = ref('')
 const sedangMasuk = ref(false)
 const notifRegistrasi = ref(false)
 
+const otpStep = ref(false)
+const otpEmail = ref('')
+const otpCode = ref('')
+const otpInfo = ref('')
+const sedangResend = ref(false)
+const remainingSeconds = ref(0)
+let countdownTimer = null
+
+const formattedCountdown = computed(() => {
+  const m = String(Math.floor(remainingSeconds.value / 60)).padStart(2, '0')
+  const s = String(remainingSeconds.value % 60).padStart(2, '0')
+  return `${m}:${s}`
+})
+
+function startCountdown(seconds = 300) {
+  if (countdownTimer) clearInterval(countdownTimer)
+  remainingSeconds.value = seconds
+  countdownTimer = setInterval(() => {
+    if (remainingSeconds.value > 0) remainingSeconds.value -= 1
+    else clearInterval(countdownTimer)
+  }, 1000)
+}
+
+onUnmounted(() => { if (countdownTimer) clearInterval(countdownTimer) })
+
 onMounted(() => {
   if (route.query.sukses === '1') {
     notifRegistrasi.value = true
     const cleanQuery = { ...route.query }
     delete cleanQuery.sukses
     router.replace({ query: cleanQuery })
-
-    setTimeout(() => {
-      notifRegistrasi.value = false
-    }, 5000)
+    setTimeout(() => { notifRegistrasi.value = false }, 5000)
   }
 })
+
+function arahkanSetelahLogin(user) {
+  const redirectPath = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+  if (redirectPath && user?.role === 'peserta') router.push(redirectPath)
+  else router.push(homeRouteForRole(user?.role))
+}
 
 async function masukAkun() {
   loginGagal.value = ''
@@ -34,26 +62,64 @@ async function masukAkun() {
     loginGagal.value = 'Alamat email dan kata sandi wajib diisi.'
     return
   }
-
   sedangMasuk.value = true
   try {
-    const user = await loginAccount({
-      email: email.value.trim(),
-      password: kataSandi.value,
-      remember: ingatSesi.value,
-    })
-
-    const redirectPath = typeof route.query.redirect === 'string' ? route.query.redirect : ''
-    if (redirectPath && user?.role === 'peserta') {
-      router.push(redirectPath)
-    } else {
-      router.push(homeRouteForRole(user?.role))
+    const result = await loginAccount({ email: email.value.trim(), password: kataSandi.value, remember: ingatSesi.value })
+    if (result?.requiresOtp) {
+      otpStep.value = true
+      otpEmail.value = result.email
+      otpCode.value = ''
+      otpInfo.value = result.message || 'Kode OTP 6 digit telah dikirim ke email Anda.'
+      startCountdown(result.expiresInSeconds)
+      return
     }
+    arahkanSetelahLogin(result)
   } catch (err) {
     loginGagal.value = extractErrorMessage(err, 'Email atau kata sandi salah. Silakan periksa kembali akun Anda.')
   } finally {
     sedangMasuk.value = false
   }
+}
+
+async function verifikasiOtp() {
+  loginGagal.value = ''
+  const cleanOtp = otpCode.value.replace(/\D/g, '').slice(0, 6)
+  if (cleanOtp.length !== 6) {
+    loginGagal.value = 'Masukkan 6 digit kode OTP yang dikirim ke email Anda.'
+    return
+  }
+  sedangMasuk.value = true
+  try {
+    const user = await verifyOtpAccount({ email: otpEmail.value, otp: cleanOtp, remember: ingatSesi.value })
+    arahkanSetelahLogin(user)
+  } catch (err) {
+    loginGagal.value = extractErrorMessage(err, 'Kode OTP tidak valid atau telah kedaluwarsa.')
+  } finally {
+    sedangMasuk.value = false
+  }
+}
+
+async function kirimUlangOtp() {
+  loginGagal.value = ''
+  sedangResend.value = true
+  try {
+    const data = await resendOtpAccount({ email: otpEmail.value })
+    otpCode.value = ''
+    otpInfo.value = data?.message || 'Kode OTP baru telah dikirim ke email Anda.'
+    startCountdown(data?.expires_in_seconds || 300)
+  } catch (err) {
+    loginGagal.value = extractErrorMessage(err, 'Gagal mengirim ulang kode OTP. Coba beberapa saat lagi.')
+  } finally {
+    sedangResend.value = false
+  }
+}
+
+function kembaliKeLogin() {
+  otpStep.value = false
+  otpCode.value = ''
+  otpInfo.value = ''
+  loginGagal.value = ''
+  if (countdownTimer) clearInterval(countdownTimer)
 }
 </script>
 
@@ -116,6 +182,7 @@ async function masukAkun() {
                 </div>
                 <div class="col-lg-7 bg-white p-4 p-lg-5 d-flex align-items-center justify-content-center">
                     <div class="w-100">
+                        <template v-if="!otpStep">
                         <h2 class="fw-bold">Selamat Datang Kembali</h2>
                         <p class="lh-base text-muted mb-4">Silahkan masuk menggunakan email dan kata sandi Anda.</p>
                         <div v-if="loginGagal" class="bg-danger-subtle rounded-3 my-3 p-3 d-flex justify-content-between align-items-start gap-2">
@@ -165,6 +232,39 @@ async function masukAkun() {
                                 </RouterLink>
                             </div>
                         </form>
+                        </template>
+                        <template v-else>
+                            <h2 class="fw-bold">Verifikasi Kode OTP</h2>
+                            <p class="lh-base text-muted mb-3">Masukkan 6 digit kode verifikasi yang dikirim ke <strong>{{ otpEmail }}</strong>.</p>
+                            <div class="alert alert-primary d-flex align-items-center justify-content-between py-2 px-3 rounded-3 small mb-3">
+                                <span><i class="bi bi-envelope-check me-2"></i>{{ otpInfo }}</span>
+                                <span class="badge bg-dark ms-2">{{ remainingSeconds > 0 ? formattedCountdown : 'Kedaluwarsa' }}</span>
+                            </div>
+                            <div v-if="loginGagal" class="bg-danger-subtle rounded-3 my-3 p-3 d-flex justify-content-between align-items-start gap-2">
+                                <div class="d-flex align-items-start gap-2">
+                                    <i class="bi bi-exclamation-circle fs-5 lh-1 text-danger"></i>
+                                    <div>
+                                        <p class="fw-bold mb-1 small text-danger">Verifikasi OTP Gagal</p>
+                                        <p class="mb-0 small text-danger">{{ loginGagal }}</p>
+                                    </div>
+                                </div>
+                                <button type="button" @click="loginGagal = ''" class="btn border-0 text-danger p-0 lh-1"><i class="bi bi-x-lg"></i></button>
+                            </div>
+                            <form @submit.prevent="verifikasiOtp" novalidate>
+                                <div class="mb-3">
+                                    <label for="otpInput" class="form-label fw-bold">Kode OTP (6 Digit)</label>
+                                    <input type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" v-model="otpCode" @input="otpCode = otpCode.replace(/\D/g, '').slice(0, 6)" class="form-control form-control-lg text-center fw-bold" style="letter-spacing: 0.45em;" id="otpInput" placeholder="000000">
+                                </div>
+                                <button type="submit" :disabled="sedangMasuk" class="btn btn-submit my-3 w-100 d-flex justify-content-center align-items-center gap-2 py-2">
+                                    <i class="bi bi-shield-check text-white fs-5"></i>
+                                    <span class="text-white fw-bold">{{ sedangMasuk ? 'Memverifikasi...' : 'Verifikasi & Masuk' }}</span>
+                                </button>
+                                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mt-3 small fw-semibold">
+                                    <button type="button" @click="kirimUlangOtp" :disabled="sedangResend" class="btn btn-link p-0 text-decoration-none fw-semibold">{{ sedangResend ? 'Mengirim ulang...' : 'Kirim Ulang OTP' }}</button>
+                                    <button type="button" @click="kembaliKeLogin" class="btn btn-link p-0 text-decoration-none text-muted fw-semibold">Ganti Email / Kembali</button>
+                                </div>
+                            </form>
+                        </template>
                     </div>
                 </div>
             </div>
