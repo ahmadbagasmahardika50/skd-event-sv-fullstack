@@ -24,6 +24,8 @@ class Event extends Model
         'poster_path',
         'poster_mime',
         'poster_data',
+        'document_path',
+        'document_mime',
         'target_peserta',
         'organizer_name',
         'registration_open_at',

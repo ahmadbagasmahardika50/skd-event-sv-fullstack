@@ -45,6 +45,12 @@ Route::middleware('auth:sanctum')->group(function () {
     // Pengaturan Akun Saya (semua peran)
     Route::put('account/profile', [AccountController::class, 'updateProfile']);
     Route::put('account/password', [AccountController::class, 'changePassword']);
+    // Pengaturan Akun Saya (semua peran)
+    Route::put('account/profile', [AccountController::class, 'updateProfile']);
+    Route::put('account/password', [AccountController::class, 'changePassword']);
+
+    // Akses Dokumen Event Non-Public
+    Route::get('events/{event}/document', [PanitiaEventController::class, 'downloadDocument']);
 
     // Peserta
     Route::middleware('role:peserta')->group(function () {

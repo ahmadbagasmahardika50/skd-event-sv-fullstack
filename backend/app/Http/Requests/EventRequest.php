@@ -23,8 +23,21 @@ class EventRequest extends FormRequest
             'organizer_name' => ['required', 'string', 'max:200'],
             'description' => ['nullable', 'string'],
             'venue' => ['required', 'string', 'max:200'],
-            // Wajib saat membuat event; saat mengubah boleh kosong (poster lama tetap dipakai)
-            'poster' => [$this->route('event') ? 'nullable' : 'required', 'mimes:png,jpg,jpeg,webp', 'max:5120'],
+            'poster' => [
+                $this->route('event') ? 'nullable' : 'required',
+                'file',
+                'image',
+                'mimes:png,jpg,jpeg,webp',
+                'mimetypes:image/png,image/jpeg,image/webp',
+                'max:5120',
+            ],
+            'document' => [
+                'nullable',
+                'file',
+                'mimes:pdf',
+                'mimetypes:application/pdf',
+                'max:5120',
+            ],
             'target_peserta' => ['required', Rule::in(['MAHASISWA', 'SEMUA'])],
             'registration_open_at' => ['required', 'date'],
             'registration_close_at' => ['required', 'date', 'after:registration_open_at'],

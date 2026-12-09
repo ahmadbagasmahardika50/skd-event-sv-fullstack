@@ -25,6 +25,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->trustProxies(at: '*');
 
+        $middleware->append(\App\Http\Middleware\SecurityHeadersMiddleware::class);
+
         // TAMBAHKAN: alias untuk route ->middleware('role:panitia,super_admin')
         $middleware->alias([
             'role' => EnsureRole::class,
