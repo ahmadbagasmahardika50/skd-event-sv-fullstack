@@ -48,7 +48,7 @@ Route::middleware(['auth:sanctum', 'token.device'])->group(function () {
 
     // Pengaturan Akun Saya (semua peran)
     Route::put('account/profile', [AccountController::class, 'updateProfile']);
-    Route::put('account/password', [AccountController::class, 'changePassword']);
+        Route::put('account/password', [AccountController::class, 'changePassword'])->middleware('throttle:sensitive-account');
 
     // Akses Dokumen Event Non-Public
     Route::get('events/{event}/document', [PanitiaEventController::class, 'downloadDocument']);
