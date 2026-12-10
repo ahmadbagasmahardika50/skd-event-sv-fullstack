@@ -23,7 +23,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('register', function (Request $request) {
-            return Limit::perMinute(5)->by($request->ip());
+            return Limit::perMinutes(5, 5)->by($request->ip());
         });
 
         RateLimiter::for('sensitive-account', function (Request $request) {
