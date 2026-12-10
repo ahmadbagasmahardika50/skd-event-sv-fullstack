@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\AdminEventController;
 use App\Http\Controllers\Api\AdminPanitiaController;
+use App\Http\Controllers\Api\AdminSecurityLogController;
 use App\Http\Controllers\Api\AdminUserController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DashboardController;
@@ -27,10 +28,13 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('auth')->group(function () {
     Route::post('register', [AuthController::class, 'register'])->middleware('throttle:register');
     Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
+    Route::post('verify-otp', [AuthController::class, 'verifyOtp'])->middleware('throttle:5,1');
+    Route::post('resend-otp', [AuthController::class, 'resendOtp'])->middleware('throttle:3,1');
 
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::middleware(['auth:sanctum', 'token.device'])->group(function () {
         Route::get('me', [AuthController::class, 'me']);
         Route::post('logout', [AuthController::class, 'logout']);
+        Route::post('logout-all', [AuthController::class, 'logoutAll']);
     });
 });
 
@@ -40,7 +44,7 @@ Route::get('events/{event}', [PublicEventController::class, 'show']);
 Route::get('events/{event}/poster', [PublicEventController::class, 'poster']);
 
 // ---------- Harus login ----------
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'token.device'])->group(function () {
 
     // Pengaturan Akun Saya (semua peran)
     Route::put('account/profile', [AccountController::class, 'updateProfile']);
@@ -48,6 +52,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Akses Dokumen Event Non-Public
     Route::get('events/{event}/document', [PanitiaEventController::class, 'downloadDocument']);
+
+    // Pencatatan akses rute frontend terlarang (/403)
+    Route::post('security-logs/forbidden-view', [AdminSecurityLogController::class, 'logClientForbidden']);
 
     // Peserta
     Route::middleware('role:peserta')->group(function () {
@@ -87,5 +94,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('users', [AdminUserController::class, 'index']);
         Route::get('users/{user}', [AdminUserController::class, 'show']);
         Route::delete('users/{user}', [AdminUserController::class, 'destroy']);
+
+        Route::get('security-logs', [AdminSecurityLogController::class, 'index']);
     });
 });
