@@ -21,6 +21,7 @@ const tanggalBuka = ref(defaultOpen)
 const tanggalTutup = ref(defaultClose)
 const posterFile = ref(null)
 const posterPreview = ref('')
+const documentFile = ref(null)
 
 const pernahSubmit = ref(false)
 const sedangSimpan = ref(false)
@@ -42,6 +43,10 @@ function onPosterChange(e) {
   } else {
     posterPreview.value = ''
   }
+}
+
+function onDocumentChange(e) {
+  documentFile.value = e.target.files?.[0] || null
 }
 
 function tambahSesi() {
@@ -93,6 +98,10 @@ async function terbitkanEvent() {
   formData.append('registration_open_at', toApiDateTime(tanggalBuka.value))
   formData.append('registration_close_at', toApiDateTime(tanggalTutup.value))
   formData.append('poster', posterFile.value)
+
+  if (documentFile.value) {
+    formData.append('document', documentFile.value)
+  }
 
   daftarSesi.value.forEach((sesi, index) => {
     formData.append(`sessions[${index}][name]`, sesi.name.trim())
@@ -171,6 +180,10 @@ async function terbitkanEvent() {
               <div v-if="posterPreview" class="mt-2">
                 <img :src="posterPreview" alt="Preview Poster" class="rounded-3 border" style="max-height: 180px; object-fit: cover;" />
               </div>
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-bold">Dokumen Pendukung / Proposal <small class="text-muted fw-normal">(Opsional, PDF maks. 5 MB)</small></label>
+              <input type="file" @change="onDocumentChange" class="form-control" />
             </div>
           </div>
         </div>
